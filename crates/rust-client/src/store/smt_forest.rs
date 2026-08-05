@@ -66,6 +66,24 @@ impl AccountSmtForest {
         Ok((asset, witness))
     }
 
+    /// Opens vault asset witnesses for `asset_ids` against `vault_root`.
+    ///
+    /// Unlike [`Self::get_asset_and_witness`], an absent key is not an error: its witness is an
+    /// emptiness proof, which the executor needs when an asset is being added to the vault.
+    pub fn open_vault_asset_witnesses(
+        &self,
+        vault_root: Word,
+        asset_ids: impl IntoIterator<Item = AssetId>,
+    ) -> Result<Vec<AssetWitness>, StoreError> {
+        asset_ids
+            .into_iter()
+            .map(|asset_id| {
+                let proof = self.forest.open(vault_root, asset_id.hash().into())?;
+                Ok(AssetWitness::new(proof, [asset_id])?)
+            })
+            .collect()
+    }
+
     /// Retrieves the storage map witness for a specific map item.
     pub fn get_storage_map_item_witness(
         &self,

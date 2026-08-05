@@ -60,6 +60,8 @@ use rusqlite::Connection;
 use rusqlite::types::Value;
 use sql_error::SqlResultExt;
 
+use crate::account::helpers::query_vault_assets;
+
 mod account;
 mod builder;
 mod chain_data;
@@ -492,6 +494,24 @@ impl Store for SqliteStore {
     async fn get_account_vault(&self, account_id: AccountId) -> Result<AssetVault, StoreError> {
         self.interact_with_connection(move |conn| SqliteStore::get_account_vault(conn, account_id))
             .await
+    }
+
+    async fn get_account_assets(&self, account_id: AccountId) -> Result<Vec<Asset>, StoreError> {
+        self.interact_with_connection(move |conn| query_vault_assets(conn, account_id))
+            .await
+    }
+
+    async fn get_vault_asset_witnesses(
+        &self,
+        _account_id: AccountId,
+        vault_root: Word,
+        asset_ids: BTreeSet<AssetId>,
+    ) -> Result<Vec<AssetWitness>, StoreError> {
+        let smt_forest = self
+            .smt_forest
+            .read()
+            .map_err(|_| StoreError::DatabaseError("smt_forest read lock poisoned".to_string()))?;
+        smt_forest.open_vault_asset_witnesses(vault_root, asset_ids)
     }
 
     async fn get_account_asset(
